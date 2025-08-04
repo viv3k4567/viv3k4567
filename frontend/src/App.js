@@ -1,50 +1,65 @@
-import { useEffect } from "react";
+import React, { useState } from "react";
 import "./App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import {
+  Navigation,
+  HeroSection,
+  Login,
+  ProfileRegistration,
+  SearchProfiles,
+  PremiumMembership,
+  SuccessStories,
+  UserProfile,
+  Footer
+} from "./Components";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+function App() {
+  const [currentPage, setCurrentPage] = useState('home');
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [user, setUser] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    isPremium: false
+  });
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+  const renderCurrentPage = () => {
+    switch(currentPage) {
+      case 'login':
+        return <Login setCurrentPage={setCurrentPage} setIsLoggedIn={setIsLoggedIn} setUser={setUser} />;
+      case 'register':
+        return <ProfileRegistration setCurrentPage={setCurrentPage} setIsLoggedIn={setIsLoggedIn} setUser={setUser} />;
+      case 'search':
+        return <SearchProfiles user={user} />;
+      case 'premium':
+        return <PremiumMembership user={user} setUser={setUser} />;
+      case 'success-stories':
+        return <SuccessStories />;
+      case 'profile':
+        return <UserProfile user={user} setUser={setUser} />;
+      case 'home':
+      default:
+        return (
+          <>
+            <HeroSection setCurrentPage={setCurrentPage} />
+            <Footer />
+          </>
+        );
     }
   };
 
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
-
-function App() {
   return (
     <div className="App">
       <BrowserRouter>
+        <Navigation 
+          currentPage={currentPage} 
+          setCurrentPage={setCurrentPage}
+          isLoggedIn={isLoggedIn}
+          setIsLoggedIn={setIsLoggedIn}
+          user={user}
+        />
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="*" element={renderCurrentPage()} />
         </Routes>
       </BrowserRouter>
     </div>
