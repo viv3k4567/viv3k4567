@@ -774,88 +774,6 @@ export const ProfileRegistration = ({ setCurrentPage, setIsLoggedIn, setUser }) 
   );
 };
 
-// Mock profiles data
-const mockProfiles = [
-  {
-    id: 1,
-    name: "Priya Sharma",
-    age: 26,
-    height: "5'4\"",
-    religion: "Hindu",
-    caste: "Brahmin",
-    occupation: "Software Engineer",
-    location: "Mumbai, Maharashtra",
-    education: "B.Tech",
-    image: "https://images.unsplash.com/photo-1703045199207-5312874d9e54",
-    isPremium: false
-  },
-  {
-    id: 2,
-    name: "Rajesh Kumar",
-    age: 29,
-    height: "5'8\"",
-    religion: "Hindu",
-    caste: "Kshatriya",
-    occupation: "Doctor",
-    location: "Delhi",
-    education: "MBBS",
-    image: "https://images.unsplash.com/photo-1719857646787-38c9c5f79312",
-    isPremium: true
-  },
-  {
-    id: 3,
-    name: "Anita Patel",
-    age: 24,
-    height: "5'2\"",
-    religion: "Hindu",
-    caste: "Vaishya",
-    occupation: "Teacher",
-    location: "Ahmedabad, Gujarat",
-    education: "B.Ed",
-    image: "https://images.pexels.com/photos/2174662/pexels-photo-2174662.jpeg",
-    isPremium: false
-  },
-  {
-    id: 4,
-    name: "Vikram Singh",
-    age: 31,
-    height: "5'11\"",
-    religion: "Sikh",
-    caste: "Jat",
-    occupation: "Business Owner",
-    location: "Chandigarh",
-    education: "MBA",
-    image: "https://images.pexels.com/photos/2055236/pexels-photo-2055236.jpeg",
-    isPremium: true
-  },
-  {
-    id: 5,
-    name: "Meera Iyer",
-    age: 27,
-    height: "5'3\"",
-    religion: "Hindu",
-    caste: "Brahmin",
-    occupation: "Chartered Accountant",
-    location: "Chennai, Tamil Nadu",
-    education: "B.Com, CA",
-    image: "https://images.unsplash.com/photo-1532224589403-0e70ee166b49",
-    isPremium: false
-  },
-  {
-    id: 6,
-    name: "Arjun Reddy",
-    age: 28,
-    height: "5'9\"",
-    religion: "Hindu",
-    caste: "Reddy",
-    occupation: "IT Professional",
-    location: "Hyderabad, Telangana",
-    education: "M.Tech",
-    image: "https://images.unsplash.com/photo-1558715585-9b706788d173",
-    isPremium: true
-  }
-];
-
 // Search Profiles Component
 export const SearchProfiles = ({ user }) => {
   const [filters, setFilters] = useState({
@@ -866,22 +784,36 @@ export const SearchProfiles = ({ user }) => {
     occupation: '',
     location: ''
   });
-  const [profiles] = useState(mockProfiles);
-  const [filteredProfiles, setFilteredProfiles] = useState(mockProfiles);
+  const [profiles, setProfiles] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const applyFilters = () => {
-    let filtered = profiles.filter(profile => {
-      const matchAge = (!filters.ageFrom || profile.age >= parseInt(filters.ageFrom)) &&
-                      (!filters.ageTo || profile.age <= parseInt(filters.ageTo));
-      const matchReligion = !filters.religion || profile.religion.toLowerCase().includes(filters.religion.toLowerCase());
-      const matchCaste = !filters.caste || profile.caste.toLowerCase().includes(filters.caste.toLowerCase());
-      const matchOccupation = !filters.occupation || profile.occupation.toLowerCase().includes(filters.occupation.toLowerCase());
-      const matchLocation = !filters.location || profile.location.toLowerCase().includes(filters.location.toLowerCase());
-      
-      return matchAge && matchReligion && matchCaste && matchOccupation && matchLocation;
-    });
-    setFilteredProfiles(filtered);
+  const searchProfiles = async () => {
+    setLoading(true);
+    setError('');
+    
+    try {
+      const response = await axios.post('/profiles/search', filters);
+      setProfiles(response.data.profiles);
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to search profiles');
+    } finally {
+      setLoading(false);
+    }
   };
+
+  const sendInterest = async (targetUserId) => {
+    try {
+      await axios.post('/interests/send', { targetUserId });
+      alert('Interest sent successfully!');
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Failed to send interest');
+    }
+  };
+
+  useEffect(() => {
+    searchProfiles();
+  }, []);
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -947,20 +879,27 @@ export const SearchProfiles = ({ user }) => {
           </div>
           
           <button
-            onClick={applyFilters}
-            className="bg-red-600 text-white px-6 py-2 rounded-md hover:bg-red-700 transition duration-200"
+            onClick={searchProfiles}
+            disabled={loading}
+            className="bg-red-600 text-white px-6 py-2 rounded-md hover:bg-red-700 transition duration-200 disabled:opacity-50"
           >
-            Apply Filters
+            {loading ? 'Searching...' : 'Apply Filters'}
           </button>
         </div>
 
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            {error}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredProfiles.map(profile => (
+          {profiles.map(profile => (
             <div key={profile.id} className="bg-white rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition duration-200">
               <div className="relative">
                 <img
-                  src={profile.image}
-                  alt={profile.name}
+                  src={profile.profileImage || `https://via.placeholder.com/400x600?text=${profile.firstName}`}
+                  alt={profile.firstName}
                   className="w-full h-64 object-cover"
                 />
                 {profile.isPremium && (
@@ -971,10 +910,10 @@ export const SearchProfiles = ({ user }) => {
               </div>
               
               <div className="p-6">
-                <h3 className="text-xl font-semibold text-gray-800 mb-2">{profile.name}</h3>
+                <h3 className="text-xl font-semibold text-gray-800 mb-2">{profile.firstName} {profile.lastName}</h3>
                 <div className="space-y-1 text-gray-600 mb-4">
-                  <p>{profile.age} years, {profile.height}</p>
-                  <p>{profile.religion}, {profile.caste}</p>
+                  <p>{profile.age} years{profile.height && `, ${profile.height}`}</p>
+                  <p>{profile.religion}{profile.caste && `, ${profile.caste}`}</p>
                   <p>{profile.occupation}</p>
                   <p>{profile.education}</p>
                   <p>📍 {profile.location}</p>
@@ -984,7 +923,10 @@ export const SearchProfiles = ({ user }) => {
                   <button className="flex-1 bg-red-600 text-white py-2 rounded-md hover:bg-red-700 transition duration-200">
                     View Profile
                   </button>
-                  <button className="flex-1 bg-white border border-red-600 text-red-600 py-2 rounded-md hover:bg-red-50 transition duration-200">
+                  <button 
+                    onClick={() => sendInterest(profile.id)}
+                    className="flex-1 bg-white border border-red-600 text-red-600 py-2 rounded-md hover:bg-red-50 transition duration-200"
+                  >
                     Express Interest
                   </button>
                 </div>
@@ -993,11 +935,21 @@ export const SearchProfiles = ({ user }) => {
           ))}
         </div>
         
-        {filteredProfiles.length === 0 && (
+        {profiles.length === 0 && !loading && (
           <div className="text-center py-12">
             <p className="text-gray-500 text-lg">No profiles found matching your criteria.</p>
             <button
-              onClick={() => setFilteredProfiles(profiles)}
+              onClick={() => {
+                setFilters({
+                  ageFrom: '',
+                  ageTo: '',
+                  religion: '',
+                  caste: '',
+                  occupation: '',
+                  location: ''
+                });
+                searchProfiles();
+              }}
               className="mt-4 bg-red-600 text-white px-6 py-2 rounded-md hover:bg-red-700 transition duration-200"
             >
               Clear Filters
@@ -1009,10 +961,93 @@ export const SearchProfiles = ({ user }) => {
   );
 };
 
-// Premium Membership Component
+// Premium Membership Component with Razorpay Integration
 export const PremiumMembership = ({ user, setUser }) => {
-  const togglePremium = () => {
-    setUser({...user, isPremium: !user.isPremium});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadRazorpay = () => {
+    return new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => {
+        resolve(true);
+      };
+      script.onerror = () => {
+        resolve(false);
+      };
+      document.body.appendChild(script);
+    });
+  };
+
+  const handlePayment = async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      // Load Razorpay SDK
+      const res = await loadRazorpay();
+      if (!res) {
+        throw new Error('Razorpay SDK failed to load');
+      }
+
+      // Create payment order
+      const orderResponse = await axios.post('/payment/create-order', {
+        amount: 299900, // ₹2999 in paise
+        currency: 'INR',
+        planType: 'premium_monthly'
+      });
+
+      const options = {
+        key: orderResponse.data.key,
+        amount: orderResponse.data.amount,
+        currency: orderResponse.data.currency,
+        name: 'BharatMatrimony',
+        description: 'Premium Membership',
+        order_id: orderResponse.data.orderId,
+        handler: async (response) => {
+          try {
+            // Verify payment
+            await axios.post('/payment/verify', {
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            });
+
+            // Update user state
+            setUser({...user, isPremium: true});
+            alert('Payment successful! Premium membership activated.');
+          } catch (verifyError) {
+            alert('Payment verification failed. Please contact support.');
+          }
+        },
+        prefill: {
+          name: `${user.firstName} ${user.lastName}`,
+          email: user.email,
+          contact: user.mobile || '9000000000'
+        },
+        theme: {
+          color: '#dc2626'
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Payment initialization failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDemoToggle = async () => {
+    try {
+      const response = await axios.post('/premium/toggle');
+      setUser({...user, isPremium: response.data.isPremium});
+      alert(response.data.message);
+    } catch (err) {
+      alert('Failed to toggle premium status');
+    }
   };
 
   return (
@@ -1022,6 +1057,12 @@ export const PremiumMembership = ({ user, setUser }) => {
           <h1 className="text-4xl font-bold text-gray-800 mb-4">Upgrade to Premium</h1>
           <p className="text-xl text-gray-600">Get access to exclusive features and find your perfect match faster</p>
         </div>
+
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            {error}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
           {/* Free Plan */}
@@ -1114,16 +1155,22 @@ export const PremiumMembership = ({ user, setUser }) => {
               </li>
             </ul>
             
-            <button
-              onClick={togglePremium}
-              className={`w-full py-3 rounded-md font-semibold transition duration-200 ${
-                user.isPremium 
-                  ? 'bg-white text-orange-600 hover:bg-gray-100' 
-                  : 'bg-white text-orange-600 hover:bg-gray-100'
-              }`}
-            >
-              {user.isPremium ? 'Current Plan - Manage' : 'Upgrade Now'}
-            </button>
+            <div className="space-y-3">
+              <button
+                onClick={handlePayment}
+                disabled={loading || user.isPremium}
+                className="w-full py-3 rounded-md font-semibold transition duration-200 bg-white text-orange-600 hover:bg-gray-100 disabled:opacity-50"
+              >
+                {loading ? 'Processing...' : (user.isPremium ? 'Active Plan' : 'Pay with Razorpay')}
+              </button>
+              
+              <button
+                onClick={handleDemoToggle}
+                className="w-full py-2 rounded-md font-semibold transition duration-200 bg-transparent border border-white text-white hover:bg-white hover:text-orange-600"
+              >
+                Demo Toggle (Testing)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1139,7 +1186,7 @@ export const PremiumMembership = ({ user, setUser }) => {
             <div className="text-center">
               <div className="text-4xl text-red-600 mb-4">💬</div>
               <h4 className="text-lg font-semibold text-gray-800 mb-2">Direct Communication</h4>
-              <p className="text-gray-600">Chat directly with matches without waiting For mutual interest</p>
+              <p className="text-gray-600">Chat directly with matches without waiting for mutual interest</p>
             </div>
             <div className="text-center">
               <div className="text-4xl text-red-600 mb-4">🎯</div>
