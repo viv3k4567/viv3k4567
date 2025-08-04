@@ -1202,40 +1202,69 @@ export const PremiumMembership = ({ user, setUser }) => {
 
 // Success Stories Component
 export const SuccessStories = () => {
-  const stories = [
-    {
-      id: 1,
-      names: "Rahul & Priya",
-      location: "Mumbai",
-      story: "We met through BharatMatrimony in 2023 and instantly connected over our shared love for travel and books. Today, we're happily married and grateful to have found our soulmate through this platform.",
-      weddingDate: "February 2024",
-      image: "https://images.unsplash.com/photo-1532224589403-0e70ee166b49"
-    },
-    {
-      id: 2,
-      names: "Anjali & Vikram",
-      location: "Delhi",
-      story: "After years of unsuccessful matches, we both had given up hope. But BharatMatrimony brought us together at the perfect time. Our families love each other, and we couldn't be happier!",
-      weddingDate: "March 2024",
-      image: "https://images.unsplash.com/photo-1719857646787-38c9c5f79312"
-    },
-    {
-      id: 3,
-      names: "Deepak & Meera",
-      location: "Bangalore",
-      story: "What started as compatible profiles turned into deep friendship and eventually love. We're proof that BharatMatrimony's matching algorithm really works!",
-      weddingDate: "January 2024",
-      image: "https://images.pexels.com/photos/2174662/pexels-photo-2174662.jpeg"
-    },
-    {
-      id: 4,
-      names: "Arjun & Kavya",
-      location: "Chennai",
-      story: "Despite living in different cities, we found each other through BharatMatrimony. Long distance wasn't easy, but our connection was so strong that nothing could keep us apart.",
-      weddingDate: "April 2024",
-      image: "https://images.pexels.com/photos/2055236/pexels-photo-2055236.jpeg"
-    }
-  ];
+  const [stories, setStories] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchStories = async () => {
+      try {
+        const response = await axios.get('/success-stories');
+        setStories(response.data.stories);
+      } catch (err) {
+        console.error('Failed to fetch stories:', err);
+        // Fallback to default stories
+        setStories([
+          {
+            _id: "1",
+            names: "Rahul & Priya",
+            location: "Mumbai",
+            story: "We met through BharatMatrimony in 2023 and instantly connected over our shared love for travel and books. Today, we're happily married and grateful to have found our soulmate through this platform.",
+            weddingDate: "February 2024",
+            image: "https://images.unsplash.com/photo-1532224589403-0e70ee166b49"
+          },
+          {
+            _id: "2",
+            names: "Anjali & Vikram",
+            location: "Delhi",
+            story: "After years of unsuccessful matches, we both had given up hope. But BharatMatrimony brought us together at the perfect time. Our families love each other, and we couldn't be happier!",
+            weddingDate: "March 2024",
+            image: "https://images.unsplash.com/photo-1719857646787-38c9c5f79312"
+          },
+          {
+            _id: "3",
+            names: "Deepak & Meera",
+            location: "Bangalore",
+            story: "What started as compatible profiles turned into deep friendship and eventually love. We're proof that BharatMatrimony's matching algorithm really works!",
+            weddingDate: "January 2024",
+            image: "https://images.pexels.com/photos/2174662/pexels-photo-2174662.jpeg"
+          },
+          {
+            _id: "4",
+            names: "Arjun & Kavya",
+            location: "Chennai",
+            story: "Despite living in different cities, we found each other through BharatMatrimony. Long distance wasn't easy, but our connection was so strong that nothing could keep us apart.",
+            weddingDate: "April 2024",
+            image: "https://images.pexels.com/photos/2055236/pexels-photo-2055236.jpeg"
+          }
+        ]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStories();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-pink-50 to-red-50 py-12 px-4 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-red-600"></div>
+          <p className="mt-4 text-gray-600">Loading success stories...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-pink-50 to-red-50 py-12 px-4">
@@ -1247,7 +1276,7 @@ export const SuccessStories = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {stories.map(story => (
-            <div key={story.id} className="bg-white rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition duration-200">
+            <div key={story._id} className="bg-white rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition duration-200">
               <div className="md:flex">
                 <div className="md:w-1/3">
                   <img
@@ -1294,11 +1323,63 @@ export const SuccessStories = () => {
 // User Profile Component
 export const UserProfile = ({ user, setUser }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState(user);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [profileData, setProfileData] = useState({});
+  const [editData, setEditData] = useState({});
 
-  const handleSave = () => {
-    setUser(editData);
-    setIsEditing(false);
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const response = await axios.get('/profile/me');
+        setProfileData(response.data);
+        setEditData(response.data);
+      } catch (err) {
+        setError('Failed to load profile');
+      }
+    };
+
+    fetchProfile();
+  }, []);
+
+  const handleSave = async () => {
+    setLoading(true);
+    setError('');
+    
+    try {
+      await axios.put('/profile/me', editData);
+      setProfileData(editData);
+      setUser({...user, ...editData});
+      setIsEditing(false);
+      alert('Profile updated successfully!');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to update profile');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleImageUpload = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const response = await axios.post('/profile/upload-image', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      
+      const updatedProfile = {...profileData, profileImage: response.data.imageUrl};
+      setProfileData(updatedProfile);
+      setEditData(updatedProfile);
+      alert('Profile image updated successfully!');
+    } catch (err) {
+      alert('Image upload failed');
+    }
   };
 
   return (
@@ -1307,15 +1388,34 @@ export const UserProfile = ({ user, setUser }) => {
         <div className="bg-white rounded-lg shadow-lg overflow-hidden">
           <div className="bg-gradient-to-r from-red-600 to-pink-600 p-8 text-white">
             <div className="flex items-center space-x-6">
-              <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center">
-                <span className="text-3xl text-red-600">
-                  {user.firstName ? user.firstName[0] : 'U'}
-                </span>
+              <div className="relative">
+                <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center overflow-hidden">
+                  {profileData.profileImage ? (
+                    <img 
+                      src={profileData.profileImage} 
+                      alt="Profile" 
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-3xl text-red-600">
+                      {profileData.firstName ? profileData.firstName[0] : 'U'}
+                    </span>
+                  )}
+                </div>
+                <label className="absolute bottom-0 right-0 bg-red-600 text-white p-1 rounded-full cursor-pointer hover:bg-red-700">
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                  📷
+                </label>
               </div>
               <div>
-                <h1 className="text-3xl font-bold">{user.firstName} {user.lastName}</h1>
-                <p className="text-red-100">{user.email}</p>
-                {user.isPremium && (
+                <h1 className="text-3xl font-bold">{profileData.firstName} {profileData.lastName}</h1>
+                <p className="text-red-100">{profileData.email}</p>
+                {profileData.isPremium && (
                   <span className="bg-yellow-400 text-yellow-900 px-3 py-1 rounded-full text-sm font-semibold mt-2 inline-block">
                     PREMIUM MEMBER
                   </span>
@@ -1334,6 +1434,12 @@ export const UserProfile = ({ user, setUser }) => {
                 {isEditing ? 'Cancel' : 'Edit Profile'}
               </button>
             </div>
+
+            {error && (
+              <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                {error}
+              </div>
+            )}
 
             {isEditing ? (
               <div className="space-y-6">
@@ -1357,30 +1463,12 @@ export const UserProfile = ({ user, setUser }) => {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Age</label>
-                    <input
-                      type="number"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
-                      value={editData.age || ''}
-                      onChange={(e) => setEditData({...editData, age: e.target.value})}
-                    />
-                  </div>
-                  <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Height</label>
                     <input
                       type="text"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
                       value={editData.height || ''}
                       onChange={(e) => setEditData({...editData, height: e.target.value})}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Religion</label>
-                    <input
-                      type="text"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
-                      value={editData.religion || ''}
-                      onChange={(e) => setEditData({...editData, religion: e.target.value})}
                     />
                   </div>
                   <div>
@@ -1406,9 +1494,10 @@ export const UserProfile = ({ user, setUser }) => {
 
                 <button
                   onClick={handleSave}
-                  className="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700 transition duration-200"
+                  disabled={loading}
+                  className="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700 transition duration-200 disabled:opacity-50"
                 >
-                  Save Changes
+                  {loading ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             ) : (
@@ -1416,43 +1505,68 @@ export const UserProfile = ({ user, setUser }) => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <h4 className="font-medium text-gray-700">Age</h4>
-                    <p className="text-gray-900">{user.age || 'Not specified'}</p>
+                    <p className="text-gray-900">{profileData.age || 'Not specified'}</p>
                   </div>
                   <div>
                     <h4 className="font-medium text-gray-700">Height</h4>
-                    <p className="text-gray-900">{user.height || 'Not specified'}</p>
+                    <p className="text-gray-900">{profileData.height || 'Not specified'}</p>
                   </div>
                   <div>
                     <h4 className="font-medium text-gray-700">Religion</h4>
-                    <p className="text-gray-900">{user.religion || 'Not specified'}</p>
+                    <p className="text-gray-900">{profileData.religion || 'Not specified'}</p>
                   </div>
                   <div>
                     <h4 className="font-medium text-gray-700">Caste</h4>
-                    <p className="text-gray-900">{user.caste || 'Not specified'}</p>
+                    <p className="text-gray-900">{profileData.caste || 'Not specified'}</p>
                   </div>
                   <div>
                     <h4 className="font-medium text-gray-700">Occupation</h4>
-                    <p className="text-gray-900">{user.occupation || 'Not specified'}</p>
+                    <p className="text-gray-900">{profileData.occupation || 'Not specified'}</p>
                   </div>
                   <div>
                     <h4 className="font-medium text-gray-700">Education</h4>
-                    <p className="text-gray-900">{user.education || 'Not specified'}</p>
+                    <p className="text-gray-900">{profileData.education || 'Not specified'}</p>
+                  </div>
+                  <div>
+                    <h4 className="font-medium text-gray-700">Location</h4>
+                    <p className="text-gray-900">{profileData.location || 'Not specified'}</p>
+                  </div>
+                  <div>
+                    <h4 className="font-medium text-gray-700">Mobile</h4>
+                    <p className="text-gray-900">{profileData.mobile || 'Not specified'}</p>
                   </div>
                 </div>
                 
-                {user.aboutMe && (
+                {profileData.aboutMe && (
                   <div>
                     <h4 className="font-medium text-gray-700 mb-2">About Me</h4>
-                    <p className="text-gray-900">{user.aboutMe}</p>
+                    <p className="text-gray-900">{profileData.aboutMe}</p>
                   </div>
                 )}
 
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <h4 className="font-medium text-gray-700 mb-2">Profile Completion</h4>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div className="bg-red-600 h-2 rounded-full" style={{width: '60%'}}></div>
+                {profileData.partnerExpectations && (
+                  <div>
+                    <h4 className="font-medium text-gray-700 mb-2">Partner Expectations</h4>
+                    <p className="text-gray-900">{profileData.partnerExpectations}</p>
                   </div>
-                  <p className="text-sm text-gray-600 mt-2">60% Complete - Add more details to get better matches</p>
+                )}
+
+                <div className="bg-gray-50 p-6 rounded-lg">
+                  <h4 className="font-medium text-gray-700 mb-4">Profile Statistics</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-red-600">{profileData.profileViews || 0}</div>
+                      <div className="text-sm text-gray-600">Profile Views</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-blue-600">{profileData.interestsSent || 0}</div>
+                      <div className="text-sm text-gray-600">Interests Sent</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-green-600">{profileData.interestsReceived || 0}</div>
+                      <div className="text-sm text-gray-600">Interests Received</div>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
