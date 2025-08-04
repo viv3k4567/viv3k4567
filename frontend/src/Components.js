@@ -1,7 +1,36 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+
+const API_BASE = process.env.REACT_APP_BACKEND_URL + '/api';
+
+// Set up axios defaults
+axios.defaults.baseURL = API_BASE;
+
+// Add token to requests
+const setAuthToken = (token) => {
+  if (token) {
+    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+    localStorage.setItem('token', token);
+  } else {
+    delete axios.defaults.headers.common['Authorization'];
+    localStorage.removeItem('token');
+  }
+};
+
+// Initialize token from localStorage
+const token = localStorage.getItem('token');
+if (token) {
+  setAuthToken(token);
+}
 
 // Navigation Component
 export const Navigation = ({ currentPage, setCurrentPage, isLoggedIn, setIsLoggedIn, user }) => {
+  const handleLogout = () => {
+    setAuthToken();
+    setIsLoggedIn(false);
+    setCurrentPage('home');
+  };
+
   return (
     <nav className="bg-white shadow-lg sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4">
@@ -46,10 +75,10 @@ export const Navigation = ({ currentPage, setCurrentPage, isLoggedIn, setIsLogge
                   onClick={() => setCurrentPage('profile')}
                   className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200"
                 >
-                  My Profile
+                  My Profile  
                 </button>
                 <button
-                  onClick={() => setIsLoggedIn(false)}
+                  onClick={handleLogout}
                   className="text-gray-700 hover:text-red-600 px-3 py-2"
                 >
                   Logout
@@ -131,6 +160,8 @@ export const HeroSection = ({ setCurrentPage }) => {
 // Login Component
 export const Login = ({ setCurrentPage, setIsLoggedIn, setUser }) => {
   const [isLogin, setIsLogin] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -139,18 +170,32 @@ export const Login = ({ setCurrentPage, setIsLoggedIn, setUser }) => {
     mobile: ''
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // Mock login/register
-    const userData = {
-      firstName: formData.firstName || 'John',
-      lastName: formData.lastName || 'Doe',
-      email: formData.email,
-      isPremium: false
-    };
-    setUser(userData);
-    setIsLoggedIn(true);
-    setCurrentPage('home');
+    setLoading(true);
+    setError('');
+
+    try {
+      if (isLogin) {
+        // Login
+        const response = await axios.post('/auth/login', {
+          email: formData.email,
+          password: formData.password
+        });
+        
+        setAuthToken(response.data.access_token);
+        setUser(response.data.user);
+        setIsLoggedIn(true);
+        setCurrentPage('home');
+      } else {
+        // For registration, redirect to full registration flow
+        setCurrentPage('register');
+      }
+    } catch (err) {
+      setError(err.response?.data?.detail || 'An error occurred');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -172,32 +217,13 @@ export const Login = ({ setCurrentPage, setIsLoggedIn, setUser }) => {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {!isLogin && (
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">First Name</label>
-                <input
-                  type="text"
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
-                  value={formData.firstName}
-                  onChange={(e) => setFormData({...formData, firstName: e.target.value})}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Last Name</label>
-                <input
-                  type="text"
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
-                  value={formData.lastName}
-                  onChange={(e) => setFormData({...formData, lastName: e.target.value})}
-                />
-              </div>
-            </div>
-          )}
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            {error}
+          </div>
+        )}
 
+        <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
             <input
@@ -208,19 +234,6 @@ export const Login = ({ setCurrentPage, setIsLoggedIn, setUser }) => {
               onChange={(e) => setFormData({...formData, email: e.target.value})}
             />
           </div>
-
-          {!isLogin && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Mobile Number</label>
-              <input
-                type="tel"
-                required
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
-                value={formData.mobile}
-                onChange={(e) => setFormData({...formData, mobile: e.target.value})}
-              />
-            </div>
-          )}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
@@ -235,9 +248,10 @@ export const Login = ({ setCurrentPage, setIsLoggedIn, setUser }) => {
 
           <button
             type="submit"
-            className="w-full bg-red-600 text-white py-3 rounded-md hover:bg-red-700 transition duration-200 font-semibold"
+            disabled={loading}
+            className="w-full bg-red-600 text-white py-3 rounded-md hover:bg-red-700 transition duration-200 font-semibold disabled:opacity-50"
           >
-            {isLogin ? 'Sign In' : 'Create Account'}
+            {loading ? 'Please wait...' : (isLogin ? 'Sign In' : 'Continue to Registration')}
           </button>
         </form>
 
@@ -269,11 +283,14 @@ export const Login = ({ setCurrentPage, setIsLoggedIn, setUser }) => {
 // Profile Registration Component
 export const ProfileRegistration = ({ setCurrentPage, setIsLoggedIn, setUser }) => {
   const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [profileData, setProfileData] = useState({
     // Basic Info
     firstName: '',
     lastName: '',
     email: '',
+    password: '',
     mobile: '',
     gender: '',
     dateOfBirth: '',
@@ -317,18 +334,26 @@ export const ProfileRegistration = ({ setCurrentPage, setIsLoggedIn, setUser }) 
     partnerExpectations: ''
   });
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step < 4) {
       setStep(step + 1);
     } else {
       // Complete registration
-      const userData = {
-        ...profileData,
-        isPremium: false
-      };
-      setUser(userData);
-      setIsLoggedIn(true);
-      setCurrentPage('home');
+      setLoading(true);
+      setError('');
+      
+      try {
+        const response = await axios.post('/auth/register', profileData);
+        
+        setAuthToken(response.data.access_token);
+        setUser(response.data.user);
+        setIsLoggedIn(true);
+        setCurrentPage('home');
+      } catch (err) {
+        setError(err.response?.data?.detail || 'Registration failed');
+      } finally {
+        setLoading(false);
+      }
     }
   };
 
@@ -349,6 +374,12 @@ export const ProfileRegistration = ({ setCurrentPage, setIsLoggedIn, setUser }) 
               <h2 className="text-3xl font-bold text-gray-800">Create Your Profile</h2>
               <p className="text-gray-600 mt-2">Step {step} of 4</p>
             </div>
+
+            {error && (
+              <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                {error}
+              </div>
+            )}
 
             {step === 1 && (
               <div className="space-y-6">
@@ -383,6 +414,16 @@ export const ProfileRegistration = ({ setCurrentPage, setIsLoggedIn, setUser }) 
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
                       value={profileData.email}
                       onChange={(e) => setProfileData({...profileData, email: e.target.value})}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Password *</label>
+                    <input
+                      type="password"
+                      required
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
+                      value={profileData.password}
+                      onChange={(e) => setProfileData({...profileData, password: e.target.value})}
                     />
                   </div>
                   <div>
@@ -665,18 +706,20 @@ export const ProfileRegistration = ({ setCurrentPage, setIsLoggedIn, setUser }) 
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">State</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">State *</label>
                     <input
                       type="text"
+                      required
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
                       value={profileData.state}
                       onChange={(e) => setProfileData({...profileData, state: e.target.value})}
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">City</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">City *</label>
                     <input
                       type="text"
+                      required
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500"
                       value={profileData.city}
                       onChange={(e) => setProfileData({...profileData, city: e.target.value})}
@@ -712,14 +755,16 @@ export const ProfileRegistration = ({ setCurrentPage, setIsLoggedIn, setUser }) 
               <button
                 onClick={() => step > 1 ? setStep(step - 1) : setCurrentPage('home')}
                 className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 transition duration-200"
+                disabled={loading}
               >
                 {step === 1 ? 'Back to Home' : 'Previous'}
               </button>
               <button
                 onClick={handleNext}
-                className="px-6 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition duration-200"
+                disabled={loading}
+                className="px-6 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition duration-200 disabled:opacity-50"
               >
-                {step === 4 ? 'Complete Registration' : 'Next'}
+                {loading ? 'Creating Account...' : (step === 4 ? 'Complete Registration' : 'Next')}
               </button>
             </div>
           </div>
